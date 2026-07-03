@@ -1,0 +1,14 @@
+# Third-party .NET framework DLLs — fetch from local GAC, do NOT commit
+bin/refs/*.dll
+# Pre-compiled watcher DLL — build from source via csc.exe; users should recompile on their machine
+bin/autoallow.dll
+# Local build artifacts
+*.pdb
+*.obj
+*.cache
+# OS junk
+Thumbs.db
+.DS_Store
+# Editor
+.vscode/
+.idea/
