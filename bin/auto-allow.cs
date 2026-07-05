@@ -56,7 +56,12 @@ public static class AutoAllow {
       string btnnames = bsb.ToString();
       // 严格识别：Allow 弹窗正文含 "Web" 且按钮三件套 "在"设置"中关闭"/"允许"/"取消"
       // 只看 "Cookie" 会误判密码/Cookie 编辑器扩展窗口
-      if (!all.Contains("Web")) return -200;
+      // 严格识别 (2026-07-05 修): Accept BOTH弹窗 marker:
+      //   (a) 旧 chrome: 正文含 "Web"
+      //   (b) 新 chrome (M144+): 弹窗标题/正文为 "要允许远程调试吗？" — 不含 Web
+      // 严格识别 (2026-07-05 修): Accept Both弹窗 marker:
+      //   旧 chrome: 正文含 "Web"; 新 chrome (M144+): 标题为 "要允许远程调试吗?" 不含 Web
+      if (!(all.Contains("Web") || all.Contains("\u8fdc\u7a0b\u8c03\u8bd5"))) return -200;  // 远程调试 (含旧 Web 或新 "远程调试")
       if (!btnnames.Contains("\u5141\u8bb8")) return -201;  // 允许
       if (!btnnames.Contains("\u53d6\u6d88")) return -202;  // 取消
       string allowLabel = "\u5141\u8bb8";

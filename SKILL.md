@@ -69,3 +69,13 @@ All files in `C:\Users\84915\bin\`:
 - `refs\*.dll` — UIAutomationClient/Types/WindowsBase dlls (csc references)
 - `scan-chrome-popups.ps1` — debug: list all Chrome_WidgetWin_1 windows with hwnd/pid/rect/title
 - `close-popup.ps1` — debug: close one specific popup by hwnd (tries SendInput click on each button, then PostMessage WM_CLOSE fallback)
+
+## 2026-07-05 实测追加铁律（chrome-devtools-mcp 0.26.0 / Chrome 149）
+
+三条新 invariant，已实测闭环通过，写入 watcher cs 源码 + AGENTS.md / CLAUDE.md 同步：
+
+1. **新弹窗标题不只有"请求进行远程调试"**：Chrome 149+ 把 Allow native dialog 标题正文改成了"要允许远程调试吗？"，**正文不再含 "Web" 字样**。watcher 的 cs marker 必须放宽，同时接受 "Web" 和 "远程调试" 两类正文（按子串 OR 判定，"远程调试"已覆盖"允许远程调试"等变体）。`auto-allow.cs` 第 59 行已修，csc 重编 dll 后 watcher 才能识别新弹窗。旧 dll 会持续输出 `HWND=... not match (no 'Web' in text)`，且 `poll: found 0 popup hwnds` 是骗人的——弹窗真实出现只是没识别（`scan-chrome-popups.ps1` 能看到真窗口存在）。
+
+2. **单 MCP client 进程必须长存活到全链跑完**：chrome 不记忆跨进程授权，但**同一进程内的 ws 连接一旦建立就活到该进程退出**。永远不要"为下一步操作再起一个新 STDIO client"——每起新进程 chrome 又弹一次 Allow 又要等手动点。正确做法：一个 Node/PowerShell client 起 npx chrome-devtools-mcp 子进程，连续发 initialize → notifications/initialized → list_pages → select_page → take_snapshot → click → take_snapshot 等所有调用，最后才 kill 子进程。给每次 tools/call 60s+ timeout（watcher 点 Allow 慢时够时间）。
+
+3. **不要为单次 experiment 启第二个 chrome 实例**：日常主 chrome 已登录 Google 账号、9222 已开、DevToolsActivePort 文件已写——它的 ws 端点就是真正能用的目标。`--browserUrl http://127.0.0.1:9222` 不可用（`/json/version` 404，puppeteer connect 第一步就死），`--wsEndpoint ws://127.0.0.1:9222/devtools/browser/<uuid>` 用 DevToolsActivePort 文件里那个 ws url 也不通（autoConnect 才走 Allow 授权流程，纯 wsEndpoint 路径不经授权 chrome 不接）。**唯一稳定的是 `--autoConnect` + watcher 点 Allow**。不要为单次查询临时起带 `--remote-debugging-port=9223 --user-data-dir=C:\tmp\...` 的独立 chrome——那个实例没登录 Google 账号，AI Studio 页会重定向到登录墙。
